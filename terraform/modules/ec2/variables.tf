@@ -1,0 +1,15 @@
+variable "project_name"         { type = string }
+variable "environment"          { type = string }
+variable "public_subnet_ids"    { type = list(string) }
+variable "private_subnet_ids"   { type = list(string) }
+variable "alb_sg_id"            { type = string }
+variable "frontend_sg_id"       { type = string }
+variable "backend_sg_id"        { type = string }
+variable "ec2_instance_profile" { type = string }
+variable "key_name"             { type = string }
+variable "frontend_ami"         { type = string }
+variable "backend_ami"          { type = string }
+variable "instance_type"        { type = string }
+variable "vpc_id"               { type = string }
+variable "backend_url"          { type = string }
+variable "s3_bucket_name"       { type = string }
