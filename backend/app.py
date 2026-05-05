@@ -9,12 +9,10 @@ import psycopg2
 import os
 import logging
 
-# ─── App Setup ────────────────────────────────────────────────────────────────
 app = Flask(__name__)
 CORS(app)
 logging.basicConfig(level=logging.INFO)
 
-# ─── Database Connection ──────────────────────────────────────────────────────
 def get_db_connection():
     """Create a new database connection using environment variables."""
     conn = psycopg2.connect(
@@ -38,7 +36,6 @@ def init_db():
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
-    # Seed some data
     cur.execute("""
         INSERT INTO users (name, email)
         VALUES ('Naveen Shams', 'naveen@example.com')
@@ -48,7 +45,6 @@ def init_db():
     cur.close()
     conn.close()
 
-# ─── Routes ───────────────────────────────────────────────────────────────────
 @app.route("/api/health")
 def health():
     """Health check endpoint — ALB and monitoring use this."""
@@ -110,7 +106,6 @@ def create_user():
         app.logger.error(f"Error creating user: {e}")
         return jsonify({"error": "Database error"}), 500
 
-# ─── Entry Point ──────────────────────────────────────────────────────────────
 if __name__ == "__main__":
     try:
         init_db()

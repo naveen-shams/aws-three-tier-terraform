@@ -1,4 +1,3 @@
-# ─── Application Load Balancer ───────────────────────────────────────────────
 resource "aws_lb" "main" {
   name               = "${var.project_name}-alb-${var.environment}"
   internal           = false
@@ -42,7 +41,6 @@ resource "aws_lb_target_group_attachment" "frontend" {
   port             = 80
 }
 
-# ─── Frontend EC2 (public subnet, serves React app via Nginx) ─────────────────
 resource "aws_instance" "frontend" {
   ami                    = var.frontend_ami
   instance_type          = var.instance_type
@@ -65,7 +63,6 @@ resource "aws_instance" "frontend" {
   tags = { Name = "${var.project_name}-frontend-${var.environment}" }
 }
 
-# ─── Backend EC2 (private subnet, serves Flask API) ───────────────────────────
 resource "aws_instance" "backend" {
   ami                    = var.backend_ami
   instance_type          = var.instance_type

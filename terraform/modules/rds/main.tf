@@ -1,4 +1,3 @@
-# ─── DB Subnet Group ──────────────────────────────────────────────────────────
 resource "aws_db_subnet_group" "main" {
   name       = "${var.project_name}-db-subnet-group-${var.environment}"
   subnet_ids = var.db_subnet_ids
@@ -6,7 +5,6 @@ resource "aws_db_subnet_group" "main" {
   tags = { Name = "${var.project_name}-db-subnet-group" }
 }
 
-# ─── RDS PostgreSQL Instance ──────────────────────────────────────────────────
 resource "aws_db_instance" "postgres" {
   identifier        = "${var.project_name}-postgres-${var.environment}"
   engine            = "postgres"
@@ -42,7 +40,6 @@ resource "aws_db_instance" "postgres" {
   tags = { Name = "${var.project_name}-postgres" }
 }
 
-# ─── RDS Enhanced Monitoring Role ────────────────────────────────────────────
 resource "aws_iam_role" "rds_monitoring" {
   name = "${var.project_name}-rds-monitoring-role"
 

@@ -1,4 +1,3 @@
-# ─── EC2 IAM Role ─────────────────────────────────────────────────────────────
 resource "aws_iam_role" "ec2_role" {
   name = "${var.project_name}-ec2-role-${var.environment}"
 
@@ -14,7 +13,6 @@ resource "aws_iam_role" "ec2_role" {
   tags = { Name = "${var.project_name}-ec2-role" }
 }
 
-# ─── S3 Access Policy ─────────────────────────────────────────────────────────
 resource "aws_iam_policy" "s3_access" {
   name        = "${var.project_name}-s3-access-${var.environment}"
   description = "Allow EC2 to read/write S3 static assets bucket"
@@ -39,7 +37,6 @@ resource "aws_iam_policy" "s3_access" {
   })
 }
 
-# ─── CloudWatch Logs Policy (for monitoring) ──────────────────────────────────
 resource "aws_iam_role_policy_attachment" "cloudwatch" {
   role       = aws_iam_role.ec2_role.name
   policy_arn = "arn:aws:iam::aws:policy/CloudWatchAgentServerPolicy"
@@ -50,7 +47,6 @@ resource "aws_iam_role_policy_attachment" "s3_access" {
   policy_arn = aws_iam_policy.s3_access.arn
 }
 
-# ─── Instance Profile (attaches IAM role to EC2) ─────────────────────────────
 resource "aws_iam_instance_profile" "ec2_profile" {
   name = "${var.project_name}-ec2-profile-${var.environment}"
   role = aws_iam_role.ec2_role.name

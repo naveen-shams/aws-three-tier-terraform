@@ -8,7 +8,7 @@ yum install -y python3 python3-pip git
 
 echo "=== Cloning app code ==="
 cd /home/ec2-user
-git clone https://github.com/YOUR_USERNAME/three-tier-aws-app.git app || echo "Repo not set up yet"
+git clone https://github.com/naveen-shams/Devops-project-1.git app || echo "Repo not set up yet"
 
 echo "=== Setting up Flask app ==="
 cd /home/ec2-user/app/backend || mkdir -p /home/ec2-user/app/backend && cd /home/ec2-user/app/backend

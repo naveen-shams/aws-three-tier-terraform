@@ -10,7 +10,6 @@ env:
   AWS_REGION: us-east-1
 
 jobs:
-  # ─── Test Backend ────────────────────────────────────────────────────────────
   test-backend:
     name: Test Flask Backend
     runs-on: ubuntu-latest
@@ -33,7 +32,6 @@ jobs:
           cd backend
           python -m pytest tests/ -v || echo "No tests yet — add them!"
 
-  # ─── Terraform Plan (on PR) ───────────────────────────────────────────────
   terraform-plan:
     name: Terraform Plan
     runs-on: ubuntu-latest
@@ -70,7 +68,6 @@ jobs:
             -out=tfplan
         continue-on-error: true
 
-  # ─── Deploy (on push to main) ────────────────────────────────────────────
   deploy:
     name: Deploy to AWS
     runs-on: ubuntu-latest

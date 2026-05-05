@@ -1,4 +1,3 @@
-# ─── ALB Security Group ───────────────────────────────────────────────────────
 resource "aws_security_group" "alb" {
   name        = "${var.project_name}-alb-sg"
   description = "Allow HTTP/HTTPS from internet"
@@ -30,7 +29,6 @@ resource "aws_security_group" "alb" {
   tags = { Name = "${var.project_name}-alb-sg" }
 }
 
-# ─── Frontend EC2 Security Group ──────────────────────────────────────────────
 resource "aws_security_group" "frontend" {
   name        = "${var.project_name}-frontend-sg"
   description = "Allow traffic from ALB and SSH from your IP"
@@ -62,7 +60,6 @@ resource "aws_security_group" "frontend" {
   tags = { Name = "${var.project_name}-frontend-sg" }
 }
 
-# ─── Backend EC2 Security Group ───────────────────────────────────────────────
 resource "aws_security_group" "backend" {
   name        = "${var.project_name}-backend-sg"
   description = "Allow traffic from frontend only"
@@ -94,7 +91,6 @@ resource "aws_security_group" "backend" {
   tags = { Name = "${var.project_name}-backend-sg" }
 }
 
-# ─── RDS Security Group ───────────────────────────────────────────────────────
 resource "aws_security_group" "rds" {
   name        = "${var.project_name}-rds-sg"
   description = "Allow PostgreSQL from backend only"

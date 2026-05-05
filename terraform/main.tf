@@ -27,7 +27,6 @@ provider "aws" {
   }
 }
 
-# ─── VPC ─────────────────────────────────────────────────────────────────────
 module "vpc" {
   source = "./modules/vpc"
 
@@ -36,7 +35,6 @@ module "vpc" {
   vpc_cidr     = var.vpc_cidr
 }
 
-# ─── Security Groups ──────────────────────────────────────────────────────────
 module "security_groups" {
   source = "./modules/security_groups"
 
@@ -46,7 +44,6 @@ module "security_groups" {
   your_ip      = var.your_ip
 }
 
-# ─── IAM ─────────────────────────────────────────────────────────────────────
 module "iam" {
   source = "./modules/iam"
 
@@ -55,7 +52,6 @@ module "iam" {
   s3_bucket_arn = module.s3.bucket_arn
 }
 
-# ─── S3 ──────────────────────────────────────────────────────────────────────
 module "s3" {
   source = "./modules/s3"
 
@@ -63,7 +59,6 @@ module "s3" {
   environment  = var.environment
 }
 
-# ─── EC2 ─────────────────────────────────────────────────────────────────────
 module "ec2" {
   source = "./modules/ec2"
 
@@ -84,7 +79,6 @@ module "ec2" {
   s3_bucket_name      = module.s3.bucket_name
 }
 
-# ─── RDS ─────────────────────────────────────────────────────────────────────
 module "rds" {
   source = "./modules/rds"
 
