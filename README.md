@@ -4,20 +4,13 @@
 
 A web page, a Flask API and a PostgreSQL database, each in its own layer of a private AWS network. Terraform creates all of it.
 
-```
-Internet
-   │
-   ▼
-Load balancer            public subnets, two zones
-   │
-   ▼
-Nginx                    public subnet. Serves the page, passes /api on
-   │
-   ▼
-Flask API                private subnet. No address on the internet
-   │
-   ▼
-PostgreSQL (RDS)         private subnets. Accepts only the API
+```mermaid
+flowchart LR
+    browser([Browser]) --> alb["Load balancer<br/>public, two zones"]
+    alb --> web["Nginx<br/>public subnet"]
+    web -- "/api" --> api["Flask API<br/>private subnet"]
+    api --> db[("PostgreSQL<br/>private subnets")]
+    secrets["Secrets Manager"] -. "password" .-> api
 ```
 
 ## What it shows
