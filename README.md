@@ -15,7 +15,7 @@ flowchart LR
 
 ## What it shows
 
-- **Each layer accepts only the layer before it.** The security groups refer to each other, not to address ranges.
+- **Each layer accepts app traffic only from the layer before it.** The security groups refer to each other, not to address ranges. SSH is open to one address that you choose.
 - **No password in the code.** RDS makes the database password and keeps it in AWS Secrets Manager. The API server may read that one secret and nothing else there.
 - **Encrypted storage** for the servers, the database and the S3 bucket.
 - **Six small Terraform modules:** network, security groups, IAM, S3, servers and database.
