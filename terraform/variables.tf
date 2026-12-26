@@ -33,16 +33,10 @@ variable "key_name" {
   type        = string
 }
 
-variable "frontend_ami" {
-  description = "AMI ID for frontend EC2 (Amazon Linux 2023 in us-east-1)"
+variable "ami_id" {
+  description = "AMI for both servers. Empty means the newest Amazon Linux 2023"
   type        = string
-  default     = "ami-0c02fb55956c7d316"
-}
-
-variable "backend_ami" {
-  description = "AMI ID for backend EC2 (Amazon Linux 2023 in us-east-1)"
-  type        = string
-  default     = "ami-0c02fb55956c7d316"
+  default     = ""
 }
 
 variable "instance_type" {
@@ -61,11 +55,4 @@ variable "db_username" {
   description = "PostgreSQL master username"
   type        = string
   default     = "appuser"
-}
-
-variable "db_password" {
-  description = "PostgreSQL master password"
-  type        = string
-  sensitive   = true
-  # Never hardcode this — pass via terraform.tfvars or env variable
 }

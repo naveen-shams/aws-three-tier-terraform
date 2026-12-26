@@ -1,112 +1,100 @@
-name: Deploy Three-Tier App
+name: Three-Tier App
 
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: Create or update the AWS resources (costs money)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
 
 env:
   AWS_REGION: us-east-1
 
 jobs:
   test-backend:
-    name: Test Flask Backend
+    name: Test the backend with PostgreSQL
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_DB: appdb
+          POSTGRES_USER: appuser
+          POSTGRES_PASSWORD: test-only
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U appuser -d appdb"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DB_HOST: localhost
+      DB_PASSWORD: test-only
+    defaults:
+      run:
+        working-directory: backend
     steps:
       - uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - run: pip install -r requirements-dev.txt
+      - run: pytest -v
+      - name: Build the image
+        run: docker build -t backend .
 
-      - name: Install dependencies
-        run: |
-          cd backend
-          pip install -r requirements.txt
-          pip install pytest
-
-      - name: Run tests
-        run: |
-          cd backend
-          python -m pytest tests/ -v || echo "No tests yet — add them!"
-
-  terraform-plan:
-    name: Terraform Plan
+  terraform:
+    name: Check Terraform
     runs-on: ubuntu-latest
-    if: github.event_name == 'pull_request'
-    needs: test-backend
     steps:
       - uses: actions/checkout@v4
-
-      - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
+      - uses: hashicorp/setup-terraform@v3
         with:
-          terraform_version: "1.7.0"
-
-      - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v4
-        with:
-          aws-access-key-id:     ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region:            ${{ env.AWS_REGION }}
-
-      - name: Terraform Init
-        run: cd terraform && terraform init
-
-      - name: Terraform Validate
-        run: cd terraform && terraform validate
-
-      - name: Terraform Plan
+          terraform_version: "1.9.8"
+      - name: Validate
         run: |
-          cd terraform
-          terraform plan \
-            -var="db_password=${{ secrets.DB_PASSWORD }}" \
-            -var="your_ip=${{ secrets.YOUR_IP }}" \
-            -var="key_name=${{ secrets.KEY_NAME }}" \
-            -out=tfplan
-        continue-on-error: true
+          terraform -chdir=terraform init -backend=false -input=false
+          terraform -chdir=terraform validate
 
   deploy:
     name: Deploy to AWS
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: test-backend
+    needs: [test-backend, terraform]
+    # Only by hand. It needs AWS secrets and a bucket for the Terraform state.
+    if: github.ref == 'refs/heads/main' && inputs.deploy
+    env:
+      TF_VAR_your_ip: ${{ secrets.YOUR_IP }}
+      TF_VAR_key_name: ${{ secrets.KEY_NAME }}
+      STATE_BUCKET: ${{ secrets.TF_STATE_BUCKET }}
+    defaults:
+      run:
+        working-directory: terraform
     steps:
       - uses: actions/checkout@v4
-
-      - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v4
+      - uses: aws-actions/configure-aws-credentials@v4
         with:
-          aws-access-key-id:     ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region:            ${{ env.AWS_REGION }}
-
-      - name: Upload frontend to S3
-        run: |
-          BUCKET=$(aws s3 ls | grep three-tier-app | awk '{print $3}')
-          aws s3 sync frontend/ s3://$BUCKET/frontend/ --delete
-          echo "Uploaded frontend to S3 bucket: $BUCKET"
-
-      - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
+          aws-region: ${{ env.AWS_REGION }}
+      - uses: hashicorp/setup-terraform@v3
         with:
-          terraform_version: "1.7.0"
-
-      - name: Terraform Apply
+          terraform_version: "1.9.8"
+          terraform_wrapper: false
+      - name: Terraform apply
         run: |
-          cd terraform
-          terraform init
-          terraform apply \
-            -var="db_password=${{ secrets.DB_PASSWORD }}" \
-            -var="your_ip=${{ secrets.YOUR_IP }}" \
-            -var="key_name=${{ secrets.KEY_NAME }}" \
-            -auto-approve
-
-      - name: Print outputs
+          printf 'terraform {\n  backend "s3" {}\n}\n' > backend.tf
+          terraform init -input=false \
+            -backend-config="bucket=$STATE_BUCKET" \
+            -backend-config="key=three-tier-app/terraform.tfstate" \
+            -backend-config="region=$AWS_REGION"
+          terraform apply -input=false -auto-approve
+      - name: Upload the frontend
         run: |
-          cd terraform
-          echo "ALB DNS: $(terraform output -raw alb_dns_name)"
-          echo "Frontend IP: $(terraform output -raw frontend_public_ip)"
-          echo "RDS Endpoint: $(terraform output -raw rds_endpoint)"
+          aws s3 sync ../frontend/ "s3://$(terraform output -raw s3_bucket_name)/frontend/" --delete
+          echo "Open http://$(terraform output -raw alb_dns_name)"

@@ -8,7 +8,7 @@ resource "aws_db_subnet_group" "main" {
 resource "aws_db_instance" "postgres" {
   identifier        = "${var.project_name}-postgres-${var.environment}"
   engine            = "postgres"
-  engine_version    = "15.4"
+  engine_version    = "15"
   instance_class    = "db.t3.micro"  # Free tier eligible
   allocated_storage = 20
   storage_type      = "gp2"
@@ -16,7 +16,10 @@ resource "aws_db_instance" "postgres" {
 
   db_name  = var.db_name
   username = var.db_username
-  password = var.db_password
+
+  # RDS makes the password and keeps it in Secrets Manager. It is never in the
+  # Terraform files or on a command line.
+  manage_master_user_password = true
 
   db_subnet_group_name   = aws_db_subnet_group.main.name
   vpc_security_group_ids = [var.rds_sg_id]

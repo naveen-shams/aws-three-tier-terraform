@@ -1,116 +1,105 @@
 """
-Three-Tier AWS App — Flask Backend
-Connects to PostgreSQL RDS and serves a REST API.
+Three-Tier AWS App: Flask backend.
+Connects to PostgreSQL (RDS) and serves a REST API.
 """
 
+import logging
+import os
+from contextlib import closing
+
+import psycopg2
+import psycopg2.errors
 from flask import Flask, jsonify, request
 from flask_cors import CORS
-import psycopg2
-import os
-import logging
 
 app = Flask(__name__)
 CORS(app)
 logging.basicConfig(level=logging.INFO)
 
+_table_ready = False
+
+
 def get_db_connection():
-    """Create a new database connection using environment variables."""
+    """Open a database connection. The first one also creates the table."""
+    global _table_ready
     conn = psycopg2.connect(
         host=os.environ.get("DB_HOST"),
         port=os.environ.get("DB_PORT", 5432),
-        database=os.environ.get("DB_NAME", "appdb"),
+        dbname=os.environ.get("DB_NAME", "appdb"),
         user=os.environ.get("DB_USER", "appuser"),
         password=os.environ.get("DB_PASSWORD"),
+        connect_timeout=5,
     )
+    if not _table_ready:
+        try:
+            create_table(conn)
+        except Exception:
+            conn.close()
+            raise
+        _table_ready = True
     return conn
 
-def init_db():
-    """Create tables if they don't exist."""
-    conn = get_db_connection()
-    cur = conn.cursor()
-    cur.execute("""
-        CREATE TABLE IF NOT EXISTS users (
-            id SERIAL PRIMARY KEY,
-            name VARCHAR(100) NOT NULL,
-            email VARCHAR(100) UNIQUE NOT NULL,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-    """)
-    cur.execute("""
-        INSERT INTO users (name, email)
-        VALUES ('Naveen Shams', 'naveen@example.com')
-        ON CONFLICT (email) DO NOTHING
-    """)
-    conn.commit()
-    cur.close()
-    conn.close()
+
+def create_table(conn):
+    with conn, conn.cursor() as cur:
+        # The lock stops two workers from creating the table at the same moment.
+        cur.execute("SELECT pg_advisory_xact_lock(1)")
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS users (
+                id SERIAL PRIMARY KEY,
+                name VARCHAR(100) NOT NULL,
+                email VARCHAR(100) UNIQUE NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
 
 @app.route("/api/health")
 def health():
-    """Health check endpoint — ALB and monitoring use this."""
+    """Reports whether the API runs and whether it reaches the database."""
     try:
-        conn = get_db_connection()
-        conn.close()
-        db_status = "connected"
+        get_db_connection().close()
+        database = "connected"
     except Exception as e:
-        db_status = f"error: {str(e)}"
+        app.logger.error("Health check: no database: %s", e)
+        database = "unavailable"
+    return jsonify({"status": "healthy", "service": "backend", "database": database})
 
-    return jsonify({
-        "status": "healthy",
-        "service": "backend",
-        "database": db_status
-    })
 
 @app.route("/api/users", methods=["GET"])
 def get_users():
     """Return all users from the database."""
     try:
-        conn = get_db_connection()
-        cur = conn.cursor()
-        cur.execute("SELECT id, name, email, created_at FROM users ORDER BY id")
-        rows = cur.fetchall()
-        cur.close()
-        conn.close()
-
-        users = [
-            {"id": r[0], "name": r[1], "email": r[2], "created_at": str(r[3])}
-            for r in rows
-        ]
-        return jsonify({"users": users, "count": len(users)})
+        with closing(get_db_connection()) as conn, conn.cursor() as cur:
+            cur.execute("SELECT id, name, email, created_at FROM users ORDER BY id")
+            rows = cur.fetchall()
     except Exception as e:
-        app.logger.error(f"Error fetching users: {e}")
+        app.logger.error("Error fetching users: %s", e)
         return jsonify({"error": "Database error"}), 500
+    users = [{"id": r[0], "name": r[1], "email": r[2], "created_at": str(r[3])} for r in rows]
+    return jsonify({"users": users, "count": len(users)})
+
 
 @app.route("/api/users", methods=["POST"])
 def create_user():
     """Create a new user."""
-    data = request.get_json()
-    if not data or not data.get("name") or not data.get("email"):
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or not data.get("name") or not data.get("email"):
         return jsonify({"error": "name and email required"}), 400
-
     try:
-        conn = get_db_connection()
-        cur = conn.cursor()
-        cur.execute(
-            "INSERT INTO users (name, email) VALUES (%s, %s) RETURNING id",
-            (data["name"], data["email"])
-        )
-        new_id = cur.fetchone()[0]
-        conn.commit()
-        cur.close()
-        conn.close()
-        return jsonify({"message": "User created", "id": new_id}), 201
+        with closing(get_db_connection()) as conn, conn, conn.cursor() as cur:
+            cur.execute(
+                "INSERT INTO users (name, email) VALUES (%s, %s) RETURNING id",
+                (data["name"], data["email"]),
+            )
+            new_id = cur.fetchone()[0]
     except psycopg2.errors.UniqueViolation:
         return jsonify({"error": "Email already exists"}), 409
     except Exception as e:
-        app.logger.error(f"Error creating user: {e}")
+        app.logger.error("Error creating user: %s", e)
         return jsonify({"error": "Database error"}), 500
+    return jsonify({"message": "User created", "id": new_id}), 201
+
 
 if __name__ == "__main__":
-    try:
-        init_db()
-        app.logger.info("Database initialized successfully")
-    except Exception as e:
-        app.logger.warning(f"DB init skipped (not connected yet): {e}")
-
     app.run(host="0.0.0.0", port=5000, debug=False)
