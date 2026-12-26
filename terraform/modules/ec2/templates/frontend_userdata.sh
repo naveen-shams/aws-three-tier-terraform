@@ -4,7 +4,7 @@ exec > /var/log/userdata.log 2>&1
 
 echo "=== Installing packages ==="
 yum update -y
-yum install -y nginx git aws-cli
+yum install -y nginx
 
 echo "=== Configuring Nginx ==="
 cat > /etc/nginx/conf.d/app.conf << 'EOF'
@@ -28,7 +28,7 @@ server {
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     }
 
-    # Serve React app (all routes go to index.html for SPA routing)
+    # All other paths go to index.html
     location / {
         try_files $uri $uri/ /index.html;
     }
@@ -47,7 +47,7 @@ if [ ! -f /var/www/html/index.html ]; then
 <head><title>Three-Tier App</title></head>
 <body style="font-family:sans-serif;text-align:center;margin-top:100px">
   <h1>Three-Tier AWS App</h1>
-  <p>Frontend is running. Deploy your React build to S3.</p>
+  <p>Frontend is running. Upload the frontend folder to S3.</p>
   <p>Backend API: <a href="/api/health">/api/health</a></p>
 </body>
 </html>

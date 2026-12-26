@@ -1,18 +1,17 @@
-# Copy this file to terraform.tfvars and fill in your values
-# terraform.tfvars is gitignored — never commit real secrets
+# Copy this file to terraform.tfvars and fill in your values.
+# Git ignores terraform.tfvars.
 
 aws_region   = "us-east-1"
 project_name = "three-tier-app"
 environment  = "dev"
 vpc_cidr     = "10.0.0.0/16"
 
-# Get your IP: curl ifconfig.me
-your_ip      = "YOUR_IP/32"
+# Your address, for SSH: curl https://checkip.amazonaws.com
+your_ip = "203.0.113.7/32"
 
-# Create a key pair in EC2 console first
-key_name     = "your-key-pair-name"
+# Create a key pair in the EC2 console first
+key_name = "your-key-pair-name"
 
-# Database credentials
-db_name      = "appdb"
-db_username  = "appuser"
-db_password  = "ChangeMe!Str0ng#Pass"   # Change this!
+# There is no database password here. AWS makes one and keeps it in Secrets Manager.
+db_name     = "appdb"
+db_username = "appuser"

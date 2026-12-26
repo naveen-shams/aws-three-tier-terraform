@@ -47,9 +47,10 @@ module "security_groups" {
 module "iam" {
   source = "./modules/iam"
 
-  project_name = var.project_name
-  environment  = var.environment
+  project_name  = var.project_name
+  environment   = var.environment
   s3_bucket_arn = module.s3.bucket_arn
+  db_secret_arn = module.rds.db_secret_arn
 }
 
 module "s3" {
@@ -62,31 +63,36 @@ module "s3" {
 module "ec2" {
   source = "./modules/ec2"
 
-  project_name        = var.project_name
-  environment         = var.environment
-  public_subnet_ids   = module.vpc.public_subnet_ids
-  private_subnet_ids  = module.vpc.private_subnet_ids
-  alb_sg_id           = module.security_groups.alb_sg_id
-  frontend_sg_id      = module.security_groups.frontend_sg_id
-  backend_sg_id       = module.security_groups.backend_sg_id
+  # The backend installs packages at first boot, so the NAT gateway must exist.
+  depends_on = [module.vpc]
+
+  project_name         = var.project_name
+  environment          = var.environment
+  public_subnet_ids    = module.vpc.public_subnet_ids
+  private_subnet_ids   = module.vpc.private_subnet_ids
+  alb_sg_id            = module.security_groups.alb_sg_id
+  frontend_sg_id       = module.security_groups.frontend_sg_id
+  backend_sg_id        = module.security_groups.backend_sg_id
   ec2_instance_profile = module.iam.ec2_instance_profile_name
-  key_name            = var.key_name
-  frontend_ami        = var.frontend_ami
-  backend_ami         = var.backend_ami
-  instance_type       = var.instance_type
-  vpc_id              = module.vpc.vpc_id
-  backend_url         = "http://${module.ec2.backend_private_ip}:5000"
-  s3_bucket_name      = module.s3.bucket_name
+  key_name             = var.key_name
+  ami_id               = var.ami_id
+  instance_type        = var.instance_type
+  vpc_id               = module.vpc.vpc_id
+  backend_url          = "http://${module.ec2.backend_private_ip}:5000"
+  s3_bucket_name       = module.s3.bucket_name
+  aws_region           = var.aws_region
+  db_host              = module.rds.db_host
+  db_name              = var.db_name
+  db_secret_arn        = module.rds.db_secret_arn
 }
 
 module "rds" {
   source = "./modules/rds"
 
-  project_name   = var.project_name
-  environment    = var.environment
-  db_subnet_ids  = module.vpc.private_subnet_ids
-  rds_sg_id      = module.security_groups.rds_sg_id
-  db_name        = var.db_name
-  db_username    = var.db_username
-  db_password    = var.db_password
+  project_name  = var.project_name
+  environment   = var.environment
+  db_subnet_ids = module.vpc.private_subnet_ids
+  rds_sg_id     = module.security_groups.rds_sg_id
+  db_name       = var.db_name
+  db_username   = var.db_username
 }
